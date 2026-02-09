@@ -1,0 +1,95 @@
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+<style>
+    #chat-wrapper { background: #fff; border: 2px solid #4A90E2; border-radius: 15px; margin: 20px; padding: 15px; font-family: sans-serif; }
+    #messages-box { height: 250px; overflow-y: auto; border-bottom: 1px solid #eee; margin-bottom: 10px; padding: 10px; display: flex; flex-direction: column; }
+    .msg { background: #f1f1f1; padding: 8px 12px; border-radius: 10px; margin-bottom: 5px; width: fit-content; }
+    .my-msg { background: #4A90E2; color: white; align-self: flex-end; }
+    .user-label { font-size: 0.7em; color: #888; display: block; }
+    #chat-input-area { display: flex; gap: 5px; }
+    #chat-input-area input { flex: 1; padding: 10px; border-radius: 5px; border: 1px solid #ccc; }
+    .login-screen { text-align: center; padding: 20px; }
+</style>
+
+<div id="chat-wrapper">
+    <div id="login-ui" class="login-screen">
+        <button onclick="googleLogin()" style="padding: 10px 20px; cursor:pointer;">Увійти через Google, щоб бачити чат</button>
+    </div>
+
+    <div id="chat-ui" style="display: none;">
+        <div id="messages-box"></div>
+        <div id="chat-input-area">
+            <input type="text" id="msgInput" placeholder="Напиши повідомлення...">
+            <button onclick="sendMsg()" style="padding: 10px;">Відправити</button>
+        </div>
+        <button onclick="firebase.auth().signOut()" style="margin-top:10px; font-size: 0.8em; border:none; background:none; color:red; cursor:pointer;">Вийти</button>
+    </div>
+</div>
+
+<script>
+    // ТВІЙ КОНФІГ
+    const firebaseConfig = {
+        apiKey: "AIzaSyARkdKZ9ihFzeY8jdwXLK5WV-8jg0I-aqo",
+        authDomain: "rozklad-cf292.firebaseapp.com",
+        projectId: "rozklad-cf292",
+        storageBucket: "rozklad-cf292.firebasestorage.app",
+        messagingSenderId: "662459688206",
+        appId: "1:662459688206:web:134656784ae819240ce35f"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    // Логіка входу
+    function googleLogin() {
+        const provider = new firebase.auth.GoogleAuthProvider();
+        auth.signInWithPopup(provider).catch(err => alert("Помилка: " + err.message));
+    }
+
+    // Слідкуємо за юзером
+    auth.onAuthStateChanged(user => {
+        if (user) {
+            document.getElementById('login-ui').style.display = 'none';
+            document.getElementById('chat-ui').style.display = 'block';
+            subscribeToMessages();
+        } else {
+            document.getElementById('login-ui').style.display = 'block';
+            document.getElementById('chat-ui').style.display = 'none';
+        }
+    });
+
+    // Відправка
+    function sendMsg() {
+        const input = document.getElementById('msgInput');
+        if (input.value.trim() !== "") {
+            db.collection("messages").add({
+                text: input.value,
+                user: auth.currentUser.displayName,
+                uid: auth.currentUser.uid,
+                time: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            input.value = "";
+        }
+    }
+
+    // Отримання повідомлень
+    function subscribeToMessages() {
+        db.collection("messages").orderBy("time", "asc").limitToLast(50).onSnapshot(snap => {
+            const box = document.getElementById('messages-box');
+            box.innerHTML = "";
+            snap.forEach(doc => {
+                const m = doc.data();
+                const isMe = m.uid === auth.currentUser.uid;
+                box.innerHTML += `
+                    <div class="msg ${isMe ? 'my-msg' : ''}">
+                        <span class="user-label">${m.user}</span>
+                        ${m.text}
+                    </div>`;
+            });
+            box.scrollTop = box.scrollHeight;
+        });
+    }
+</script>
